@@ -28,6 +28,7 @@ export function App() {
   }, []);
 
   useEffect(() => {
+    let seq = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const live = new EventSource('/api/live'); // the browser reconnects by itself
     live.onopen = () => {
@@ -38,7 +39,9 @@ export function App() {
     live.addEventListener('services', (e) => setServices(JSON.parse(e.data)));
     live.addEventListener('demo', (e) => setDemo(JSON.parse(e.data)));
     live.addEventListener('activity', (e) => {
-      setActivity((old) => [JSON.parse(e.data) as Activity, ...old].slice(0, 40));
+      seq += 1;
+      const newest: Activity = { ...JSON.parse(e.data), seq };
+      setActivity((old) => [newest, ...old].slice(0, 40));
       // Several events can arrive together. Reload once for all of them.
       clearTimeout(timer);
       timer = setTimeout(refreshTraces, 80);

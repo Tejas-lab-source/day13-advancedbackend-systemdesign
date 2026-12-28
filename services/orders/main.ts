@@ -12,7 +12,7 @@ await runService({
   beforePublish: crashIfArmed,
   stats: async (db) => [
     { label: 'Orders saved', value: await count(db, 'SELECT count(*) FROM orders') },
-    { label: 'Waiting in outbox', value: await count(db, 'SELECT count(*) FROM outbox WHERE published_at IS NULL') },
+    { label: 'In outbox', value: await count(db, 'SELECT count(*) FROM outbox WHERE published_at IS NULL') },
   ],
   routes: (app, db, log) => {
     app.get('/items', (_req, res) => {

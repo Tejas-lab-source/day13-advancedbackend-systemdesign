@@ -59,5 +59,5 @@ export function outcome(trace: Pick<Trace, 'events'>): { text: string; tone: 'go
   if (has('PaymentCompleted')) return { text: 'Paid', tone: 'busy' };
   if (has('StockReserved')) return { text: 'Stock reserved', tone: 'busy' };
   if (has('OrderPlaced')) return { text: 'Placed', tone: 'busy' };
-  return { text: 'Saved, event not sent yet', tone: 'busy' };
+  return { text: 'Event not sent yet', tone: 'busy' };
 }

@@ -43,6 +43,7 @@ export interface Activity {
   service: string;
   eventType: string | null;
   id: string;
+  seq: number; // added in the browser: the same event can appear twice
 }
 
 export interface Item {

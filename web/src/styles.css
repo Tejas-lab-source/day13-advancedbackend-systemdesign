@@ -68,8 +68,8 @@ h2 { font-size: 23px; text-transform: capitalize; }
 .state.up { color: var(--good); }
 .state.down { color: var(--bad); }
 .numbers { display: flex; gap: 8px; margin: 6px 0; }
-.number { flex: 1; padding: 2px 8px; border-radius: 8px; }
-.number b { display: block; font-size: 32px; line-height: 1.1; }
+.number { flex: 1 1 auto; padding: 2px 8px; border-radius: 8px; }
+.number b { display: block; font-size: 30px; white-space: nowrap; line-height: 1.1; }
 .number span { display: block; font-size: 15px; line-height: 1.15; color: var(--muted); }
 .number.waiting { background: var(--wait-bg); }
 .number.waiting span { color: var(--text); }

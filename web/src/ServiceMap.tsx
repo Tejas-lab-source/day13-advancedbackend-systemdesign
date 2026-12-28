@@ -12,7 +12,7 @@ export function ServiceMap(props: { services: ServiceStatus[]; activity: Activit
         <strong>RabbitMQ</strong>
         <span className="bus-hint">{published.length ? 'newest event first' : 'waiting for the first event'}</span>
         {published.map((event) => (
-          <span key={event.id} className="pill">
+          <span key={event.seq} className="pill">
             {event.eventType}
           </span>
         ))}
@@ -43,7 +43,7 @@ function ServiceCard({ service, activity, locked }: { service: ServiceStatus; ac
   return (
     <article className={`card ${service.state}`}>
       {/* A new key restarts the flash animation each time something happens. */}
-      {newest && <i key={`${newest.kind}${newest.id}`} className="flash" />}
+      {newest && <i key={newest.seq} className="flash" />}
       <div className="card-top">
         <h2>{service.name}</h2>
         <button className="quiet small" disabled={locked} onClick={flip} aria-label={`${action} ${service.name}`}>
@@ -54,7 +54,7 @@ function ServiceCard({ service, activity, locked }: { service: ServiceStatus; ac
       <div className="numbers">
         <div className={waiting > 0 ? 'number waiting' : 'number'}>
           <b>{service.queueWaiting ?? '–'}</b>
-          <span>Waiting in queue</span>
+          <span>In queue</span>
         </div>
         {service.stats.map((stat) => (
           <div className="number" key={stat.label}>
@@ -65,7 +65,7 @@ function ServiceCard({ service, activity, locked }: { service: ServiceStatus; ac
       </div>
       <dl>
         <dt>Heard</dt>
-        <dd>{heard ? `${heard.eventType}${heard.kind === 'duplicate' ? ' (duplicate, skipped)' : ''}` : '–'}</dd>
+        <dd>{heard ? `${heard.eventType}${heard.kind === 'duplicate' ? ' (again: skipped)' : ''}` : '–'}</dd>
         <dt>Announced</dt>
         <dd>{said?.eventType ?? '–'}</dd>
       </dl>
