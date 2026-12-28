@@ -1,0 +1,50 @@
+name: tests
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:unit
+      - run: npm ci --prefix web
+      - run: npm run build --prefix web
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm run test:integration
+
+  # Starts the real system, then stops and kills real containers.
+  failure-demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26.15.1
+      - run: npm start
+      - run: npm run test:e2e
+        env:
+          FORCE_COLOR: 1
+      - name: Add analytics to the running system
+        run: npm run analytics
+      - run: npm run test:analytics
+      - name: Show the logs
+        if: always()
+        run: docker compose logs --no-log-prefix orders inventory payment shipping notifications dashboard
