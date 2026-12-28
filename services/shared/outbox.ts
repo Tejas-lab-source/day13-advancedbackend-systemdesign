@@ -28,7 +28,8 @@ export async function publishPending(db: Db, publish: PublishEvent, beforePublis
       await publish(row.event);
       // A crash right here would send the event again after restart.
       // That is fine: consumers skip duplicates. "At least once", never "lost".
-      await tx.query('UPDATE outbox SET published_at = now() WHERE id = $1', [row.id]);
+      // clock_timestamp() is the real time now. In Postgres, now() means "when the transaction started".
+      await tx.query('UPDATE outbox SET published_at = clock_timestamp() WHERE id = $1', [row.id]);
     }
     return rows.map((row) => row.event);
   });
@@ -56,7 +57,8 @@ export function startOutboxRelay(options: {
           );
         }
       } catch (error) {
-        log.error('outbox relay will try again', error);
+        log.error('outbox keeps the event and will try again', error);
+        await sleep(1000);
       }
       await sleep(pollMs);
     }

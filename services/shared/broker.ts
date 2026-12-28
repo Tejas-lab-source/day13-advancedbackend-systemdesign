@@ -32,8 +32,10 @@ export function createPublisher(rabbit: Connection) {
   // confirm: wait until RabbitMQ says "I have it". Without this, a lost message looks like a sent one.
   const publisher = rabbit.createPublisher({ confirm: true, exchanges: [EVENTS, TELEMETRY] });
 
-  const publishEvent: PublishEvent = (event) =>
-    publisher.send(
+  const publishEvent: PublishEvent = async (event) => {
+    // Fail fast when the broker is down. The event stays safe in the outbox.
+    if (!rabbit.ready) throw new Error('broker is not connected');
+    await publisher.send(
       {
         exchange: EVENTS.exchange,
         routingKey: event.type,
@@ -44,6 +46,7 @@ export function createPublisher(rabbit: Connection) {
       },
       event,
     );
+  };
 
   const reportHandled = (report: HandledReport) =>
     publisher.send({ exchange: TELEMETRY.exchange, durable: true }, report);
