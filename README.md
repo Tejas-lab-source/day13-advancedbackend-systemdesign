@@ -23,33 +23,17 @@ Then you stop one service, or kill another at the worst moment, and see that no 
 
 ```mermaid
 flowchart TB
-  user([Browser]) -->|HTTP| dash[Dashboard<br/>viewer and demo control]
-  dash -->|"PlaceOrder (a command, HTTP)"| orders
-
-  subgraph services [Business services]
-    orders[Orders<br/>+ outbox]
-    inventory[Inventory]
-    payment[Payment]
-    shipping[Shipping]
-    notifications[Notifications]
-    analytics[Analytics<br/>added later]
-  end
-
-  orders <-->|events| mq{{RabbitMQ<br/>one queue per service}}
-  inventory <-->|events| mq
-  payment <-->|events| mq
-  shipping <-->|events| mq
-  mq -->|events| notifications
-  mq -->|events| analytics
-  mq -->|copy of every event| dash
-
-  orders --- d1[(orders)]
-  inventory --- d2[(inventory)]
-  payment --- d3[(payment)]
-  shipping --- d4[(shipping)]
-  notifications --- d5[(notifications)]
-  analytics --- d6[(analytics)]
+  user([Browser]) -->|HTTP| dash[Dashboard: viewer and demo control]
+  dash -->|"PlaceOrder (a command, HTTP)"| orders[Orders + outbox<br/>own database]
+  orders <-->|events| mq{{"RabbitMQ: one queue per service"}}
+  mq <-->|events| inventory[Inventory<br/>own database]
+  mq <-->|events| payment[Payment<br/>own database]
+  mq <-->|events| shipping[Shipping<br/>own database]
+  mq -->|events| notifications[Notifications<br/>own database]
+  mq -->|events| analytics[Analytics, added later<br/>own database]
 ```
+
+The dashboard also gets a copy of every event from RabbitMQ, to draw the trace timeline.
 
 | Service | Hears | Announces |
 |---|---|---|
