@@ -1,0 +1,124 @@
+name: day13-event-driven
+
+# Shared settings for the business services.
+x-service: &service
+  init: true          # a tiny parent process, so stop signals and "kill -9" behave as on a normal machine
+  restart: "no"       # a crashed service stays down, so the demo can show it. Real systems restart it.
+  depends_on: &needs-infra
+    postgres: { condition: service_healthy }
+    rabbitmq: { condition: service_healthy }
+  healthcheck: &http-check
+    test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/health"]
+    interval: 5s
+    timeout: 3s
+    retries: 12
+    start_period: 30s
+    start_interval: 1s
+
+x-env: &env
+  RABBITMQ_URL: amqp://${RABBITMQ_USER:-demo}:${RABBITMQ_PASSWORD:-local-demo-only}@rabbitmq:5672
+
+x-worker-env: &worker-env
+  <<: *env
+  SIMULATED_WORK_MS: ${SIMULATED_WORK_MS:-700}
+
+services:
+  orders:
+    <<: *service
+    build: { context: ., target: service, args: { SERVICE: orders } }
+    labels: { demo.service: "true", demo.order: "1" }
+    environment:
+      <<: *env   # no simulated work here: saving the order should be fast
+      DATABASE_URL: postgres://orders:${SERVICE_DB_PASSWORD:-local-demo-only}@postgres:5432/orders
+      DEMO_MODE: "true"   # turns on the "crash before publish" switch
+
+  inventory:
+    <<: *service
+    build: { context: ., target: service, args: { SERVICE: inventory } }
+    labels: { demo.service: "true", demo.order: "2" }
+    environment:
+      <<: *worker-env
+      DATABASE_URL: postgres://inventory:${SERVICE_DB_PASSWORD:-local-demo-only}@postgres:5432/inventory
+
+  payment:
+    <<: *service
+    build: { context: ., target: service, args: { SERVICE: payment } }
+    labels: { demo.service: "true", demo.order: "3" }
+    environment:
+      <<: *worker-env
+      DATABASE_URL: postgres://payment:${SERVICE_DB_PASSWORD:-local-demo-only}@postgres:5432/payment
+
+  shipping:
+    <<: *service
+    build: { context: ., target: service, args: { SERVICE: shipping } }
+    labels: { demo.service: "true", demo.order: "4" }
+    environment:
+      <<: *worker-env
+      DATABASE_URL: postgres://shipping:${SERVICE_DB_PASSWORD:-local-demo-only}@postgres:5432/shipping
+
+  notifications:
+    <<: *service
+    build: { context: ., target: service, args: { SERVICE: notifications } }
+    labels: { demo.service: "true", demo.order: "5" }
+    environment:
+      <<: *worker-env
+      DATABASE_URL: postgres://notifications:${SERVICE_DB_PASSWORD:-local-demo-only}@postgres:5432/notifications
+
+  dashboard:
+    build: { context: ., target: dashboard }
+    init: true
+    environment:
+      <<: *env
+      DATABASE_URL: postgres://dashboard:${SERVICE_DB_PASSWORD:-local-demo-only}@postgres:5432/dashboard
+      COMPOSE_PROJECT: ${COMPOSE_PROJECT_NAME}
+      DEMO_PAUSE_MS: ${DEMO_PAUSE_MS:-2500}
+    volumes:
+      # Lets the dashboard stop and start the demo containers. For a laptop only. See README, "Known limits".
+      - /var/run/docker.sock:/var/run/docker.sock
+    ports: ["127.0.0.1:${DASHBOARD_PORT:-8013}:3000"]   # 127.0.0.1: only your own laptop can open it
+    depends_on:
+      # Wait for every service, so every queue exists before the first order.
+      <<: *needs-infra
+      orders: { condition: service_healthy }
+      inventory: { condition: service_healthy }
+      payment: { condition: service_healthy }
+      shipping: { condition: service_healthy }
+      notifications: { condition: service_healthy }
+    healthcheck: *http-check
+
+  rabbitmq:
+    image: rabbitmq:4.4.2-management-alpine
+    hostname: rabbitmq   # RabbitMQ stores data under its host name, so it must not change
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-demo}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-local-demo-only}
+    ports: ["127.0.0.1:${RABBITMQ_UI_PORT:-15672}:15672"]
+    volumes: [rabbitmq-data:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 60s
+      start_interval: 2s
+
+  postgres:
+    image: postgres:18.7-alpine
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local-demo-only}
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:-local-demo-only}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+      - ./infra/postgres:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      # -h 127.0.0.1: during first setup Postgres does not listen here yet, so we do not start too early
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
+      start_interval: 1s
+
+volumes:
+  rabbitmq-data:
+  postgres-data:

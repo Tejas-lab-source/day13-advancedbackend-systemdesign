@@ -1,0 +1,37 @@
+# A separate, throw-away RabbitMQ and Postgres for the integration tests.
+name: day13-event-driven-test
+
+services:
+  tests:
+    build: { context: ., target: test }
+    environment:
+      RABBITMQ_URL: amqp://guest:guest@rabbitmq:5672
+      POSTGRES_HOST: postgres
+      SERVICE_DB_PASSWORD: test-only
+    depends_on:
+      postgres: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+
+  rabbitmq:
+    image: rabbitmq:4.4.2-management-alpine
+    tmpfs: [/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 60s
+      start_interval: 2s
+
+  postgres:
+    image: postgres:18.7-alpine
+    environment: { POSTGRES_PASSWORD: test-only, SERVICE_DB_PASSWORD: test-only }
+    tmpfs: [/var/lib/postgresql]
+    volumes: ["./infra/postgres:/docker-entrypoint-initdb.d:ro"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 60s
+      start_interval: 1s
